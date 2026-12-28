@@ -31,6 +31,8 @@ function notifyOpsOrange() {
 
   let msgPlain = msgHtml.replace(/(<([^>]+)>)/ig, ""); // removes html formatting to be parsed by javascript email function
   MailApp.sendEmail(address, subject, msgPlain, {htmlBody: msgHtml}); // htmlBody formats body as an html text
+
+  console.log("Ops notified of 'Other' subject");
 }
 
 function convertClassLetterToColumn(absentClasses, classIdx, toNumber = true){
@@ -93,6 +95,8 @@ function notifyTeamTutorAbsence(tutorCode, availableClasses, subjectName, block,
 
   let msgPlain = msgHtml.replace(/(<([^>]+)>)/ig, ""); // replaces special characters in HTML with "" (nothing) in the body of the text
   MailApp.sendEmail(address, subject, msgPlain, {htmlBody: msgHtml}); // htmlBody formats body as an html text 
+  
+  console.log("TT Notified of Absence");
 }
 
 
@@ -124,6 +128,8 @@ function findTutorEmail(tutorCode, ssTutorData) {
       }
     }
   }  
+
+  console.log("Tutor email found");
 
   return [tutorEmail, prefName];
 }
@@ -172,6 +178,8 @@ function notifyOpsCodeNotFound(tutorCode, subjectName, block, absentClassesStrin
 
   let msgPlain = msgHtml.replace(/(<([^>]+)>)/ig, ""); // replaces special characters in HTML with "" (nothing) in the body of the text
   MailApp.sendEmail(address, subject, msgPlain, {htmlBody: msgHtml}); // htmlBody formats body as an html text 
+
+  console.log("Ops notified that tutor code is not found");
 }
 
 function createFormForClassCover(className, block, noTutorsClasses, potentialCoversCodes, tutorCode, teamTutorLogical = false){
@@ -288,7 +296,7 @@ function createFormForClassCover(className, block, noTutorsClasses, potentialCov
   let newClassesValueString = statusProperties.getProperty('newClassesKey'); // Accesses string version of current value associated with the key
   let newClassesValueArray = JSON.parse(newClassesValueString); // Converts string extracted from key-value pair into a JavaScript object (namely an array)
 
-  newClassesValueArray.push(sheetName + " - " + block); // Updating "new" array. No double-ups on names occur because each sheet name only exists once. Automatically accounts for duplicates in creating sheet name
+  newClassesValueArray.push(sheetName); // Updating "new" array. No double-ups on names occur because each sheet name only exists once. Automatically accounts for duplicates in creating sheet name
 
   statusProperties.setProperty('newClassesKey', JSON.stringify(newClassesValueArray)); // Updating key-value pair. Both key and value must be strings
 
@@ -298,6 +306,8 @@ function createFormForClassCover(className, block, noTutorsClasses, potentialCov
   let endRow = 3 + temporaryArrayForSetVals.length - 1; // Starting from row 3, -1 since when there's only 1 element in "New", want endRow = 3
   let statusSheet = ssFormResponses.getSheetByName("Daily Status"); 
   statusSheet.getRange("A3:A" + endRow).setValues(temporaryArrayForSetVals);
+
+  console.log("Form for class covers created");
 
   return [formLink, sheetName];
 }
@@ -354,6 +364,8 @@ function emailPotentialCovers(potentialCovers, className, noTutorsHtml, formLink
       MailApp.sendEmail(address, subject, msgPlain, {htmlBody: msgHtml}); // htmlBody formats body as an html text 
     }
   }
+
+  console.log("All potential class covers emailed");
 }
 
 function notifyOpsNoPotentialCoversFound(className, block){
@@ -378,10 +390,19 @@ function findTeamTutorCodes(absentClasses, blockSheet, blockSheetData, rowIdx, c
   let tutorCodeColSignIn = colLettertoColNumber("C"); // Column where tutor codes are found in the tutor sign-in sheets
   let numRows = blockSheet.getLastRow(); // Gets last non-empty row of sign-sheet for the given block
 
-  teamTutorCodes = Array.from({length:absentClasses.length}, () => []); // Initialising team tutor codes as a list of lists with absentClasses length number of empty lists. first argument of Array.from() defines an array of length 5 with undefined in every element, second argument is an arrow function applied to each element taking in no arguments and setting each element to []. e.g. if absentClasses = ["A","C","D"], then teamTutorCodes = [[],[],[]] since absentClasses has length 3 
+  teamTutorCodes = Array.from({length:absentClasses.length}, () => []); // Initialising team tutor codes as a list of lists with absentClasses length number of empty lists. first argument of Array.from() defines an array of length absentClasses.length with undefined in every element, second argument is an arrow function applied to each element taking in no arguments and setting each element to []. e.g. if absentClasses = ["A","C","D"], then teamTutorCodes = [[],[],[]] since absentClasses has length 3 
 
   // Setting absences for tutor for each class letter in absentClasses array. Sets this before searching anything because an ABS is approved and resolved, so works with the current status of tutors which is approved. Updates this later after search.
-  
+
+  let forCoveringTutorsRow;
+  // Finding the row beyond which tutors are all class covers (not assigned to the classes in this block)
+
+  for (let row = 0; row < numRows; row++){ // Searcing for the "For covering tutors" row
+    if (blockSheetData[row][0] === "For covering tutors:"){ // String appears in column 1 (i.e. 0 for 0-indexing purposes)
+      forCoveringTutorsRow = row;
+    }
+  }
+
   for (let classIdx = 0; classIdx < absentClasses.length; classIdx += 1){ 
     
     absClassCol = convertClassLetterToColumn(absentClasses, classIdx);
@@ -389,13 +410,21 @@ function findTeamTutorCodes(absentClasses, blockSheet, blockSheetData, rowIdx, c
 
     for (let rowTT = 6; rowTT < numRows; rowTT += 1){ // Searching all rows for a second tutor teaching the same class
       
-      if (blockSheetData[rowTT][classNameCol] == className && (blockSheetData[rowTT][absClassCol] == "" || blockSheetData[rowTT][absClassCol] == "⠀")
-      ){ // If a team tutor exists and isn't absent for this class
-        teamTutorCodes[classIdx].push(blockSheetData[rowTT][tutorCodeColSignIn]); // Adds team tutor code to corresponding lists, classIdx indexes nested list, 0 indexes first element of this list
+      // Only add tutors beyond the "For covering tutors:" row if they have a "⠀" in the corresponding cell, otherwise do not add them to the list of tutors for the subject
+      if(rowTT < forCoveringTutorsRow){ // Before the "For covering tutors:" row, all tutors are not class covers
+        if (blockSheetData[rowTT][classNameCol] == className && (blockSheetData[rowTT][absClassCol] == "" || blockSheetData[rowTT][absClassCol] == "⠀")){ // If a team tutor exists and isn't absent for this class
+          teamTutorCodes[classIdx].push(blockSheetData[rowTT][tutorCodeColSignIn]); // Adds team tutor code to corresponding lists, classIdx indexes nested list, 0 indexes first element of this list
+        }
       }
-    }
+      else if (rowTT >= forCoveringTutorsRow){ // Only adding if the cell has value ("⠀") as this is a tutor who is actually covering this class in this block
+        if (blockSheetData[rowTT][classNameCol] == className && blockSheetData[rowTT][absClassCol] == "⠀"){ // If a team tutor exists and isn't absent for this class
+          teamTutorCodes[classIdx].push(blockSheetData[rowTT][tutorCodeColSignIn]); // Adds team tutor code to corresponding lists, classIdx indexes nested list, 0 indexes first element of this list
+        }
+      }
+    } 
   }
 
+  console.log("teamTutorCodes: ", teamTutorCodes);
   return [teamTutorCodes, blockSheetData];
 }
 
@@ -421,6 +450,7 @@ function emailTTofAbsence(teamTutorCodes, absentClasses, blockSheetData, subject
     }
   } 
 
+  console.log("TT Notified of absence");
   return blockSheetData;
 }
 
@@ -488,6 +518,8 @@ function findPotentialCovers(numTeamTutorsArray, noTutorsClasses, absentClasses,
       else continue; // If the either block is the same, skip to next step
     }
   }
+
+  console.log("Potential covers found");
 
   return [potentialCovers, potentialCoversCodes, noTutorsHtml, noTutorsClasses, emptyIndices, blockSheetData];
 }

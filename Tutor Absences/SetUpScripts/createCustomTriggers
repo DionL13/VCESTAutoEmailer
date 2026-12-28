@@ -14,7 +14,7 @@ function createUpdateDailyStatusTrigger(){
 }
 
 function createNotifyOpsStatusTrigger(){
-  ScriptApp.newTrigger("updateDailyStatus").timeBased().atHour(16).nearMinute(0).everyDays(1).create(); // Runs at 4 pm every day
+  ScriptApp.newTrigger("notifyOpsStatus").timeBased().atHour(16).nearMinute(0).everyDays(1).create(); // Runs at 4 pm every day
 }
 
 function createOnEditTutorSignInTrigger(){
@@ -34,4 +34,14 @@ function createUpdateTutorSignInTrigger(){
 function createFormSubmissionUpdatesTrigger(){
   const ssFormResponses = SpreadsheetApp.openById(formResponsesSheetId); // Class covers spreadsheet
   ScriptApp.newTrigger('formSubmissionUpdates').forSpreadsheet(ssFormResponses).onFormSubmit().create();
+}
+
+function createDailyStatusMenuOnOpenTrigger(){
+  const ssFormResponses = SpreadsheetApp.openById(formResponsesSheetId); // Class covers spreadsheet
+  ScriptApp.newTrigger('dailyStatusMenuOnOpen').forSpreadsheet(ssFormResponses).onOpen().create();
+}
+
+function createResetDailyStatusTimeBasedTrigger(){
+  const ssFormResponses = SpreadsheetApp.openById(formResponsesSheetId); // Class covers spreadsheet
+  ScriptApp.newTrigger('resetDailyStatusTimeBased').timeBased().everyHours(1).create(); // Runs every hour
 }

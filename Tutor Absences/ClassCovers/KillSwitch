@@ -147,7 +147,7 @@ function reviveSwitch(){
   triggers.forEach((trigger) => console.log(trigger.getHandlerFunction()));
 
   let ui = SpreadsheetApp.getUi();
-  let correctAnswer = "o0Psh3lpdEsk";
+  let correctAnswer = "REDACTED";
 
   if (triggers.length === 0){
     ui.alert('You do not have authorisation to enable this system. Please contact a member of the Operations team so that they can disable the system.');

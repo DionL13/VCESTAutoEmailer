@@ -4,14 +4,15 @@ function updateDailyStatus(){
   // notifyOpsStatus(); // Notify Ops of which classes are new for the day and have been covered before updating the system
 
   const ssFormResponses = SpreadsheetApp.openById(formResponsesSheetId); // Class covers spreadsheet
+  let statusSheet = ssFormResponses.getSheetByName("Daily Status"); 
 
   // Resetting covered classes tab colours back to white
   let statusProperties = initializeStatusProperty();
   
-  let coveredClassesValueArray = JSON.parse(statusProperties.getProperty('coveredClassesKey')); // Gets string value from properties, then coverts to an array
+  let coveredClassesValueArray = JSON.parse(statusProperties.getProperty('coveredClassesKey')); // Gets string value from properties, then converts to an array
   for (let sheetName of coveredClassesValueArray){
   // Getting sheet by name of class, resetting colour and hiding covered class sheets. Since all classes in covered classes are green, no need to check the colours.
-    let className = sheetName.split(" - ")[0];
+    let className = sheetName;
     let classSheet = ssFormResponses.getSheetByName(className);
     classSheet.setTabColor(null); // Resets tab colour
     classSheet.hideSheet(); // Hides the sheet
@@ -20,23 +21,27 @@ function updateDailyStatus(){
   // Changing New classes to orange as they move to Ongoing
   let newClassesValueArray = JSON.parse(statusProperties.getProperty('newClassesKey')); 
   for (let sheetName of newClassesValueArray){
-    let className = sheetName.split(" - ")[0];
+    let className = sheetName;
     let classSheet = ssFormResponses.getSheetByName(className);
     classSheet.setTabColor('#ffa500');
   }
-  
-  // Clearing "New" and "Covered" sections
-  let statusSheet = ssFormResponses.getSheetByName("Daily Status"); 
-  statusSheet.getRange("A3:A").clearContent();
-  statusSheet.getRange("C3:C").clearContent();
+
+  let ongoingClassesValueArray = JSON.parse(statusProperties.getProperty('ongoingClassesKey'));
 
   // Putting previous day "New" classes into "Ongoing"
   if (newClassesValueArray.length > 0){
-    let lastRow = 3 + newClassesValueArray.length - 1; // Gets row index for where the values need to stop being filled, starting at 3, -1 to account for indexing 
-    let temporaryArrayForSetVals = newClassesValueArray.map(element => [element]); // [[Class1],[Class2]] sets classes in adjacent rows, [Class1,Class2] sets them in adjacent columns
+    let lastRow = 3 + newClassesValueArray.length + ongoingClassesValueArray.length - 1; // Gets row index for where the values need to stop being filled, starting at 3, -1 to account for indexing 
+    let temporaryArrayForSetVals = ongoingClassesValueArray.concat(newClassesValueArray); // Joining existing Ongoing classes with ones moving in from New
+    console.log("temporaryForSetVals: ", temporaryArrayForSetVals);
+
+    temporaryArrayForSetVals = temporaryArrayForSetVals.map(element => [element]); // [[Class1],[Class2]] sets classes in adjacent rows, [Class1,Class2] sets them in adjacent columns
 
     statusSheet.getRange("B3:B" + lastRow).setValues(temporaryArrayForSetVals);
   }
+
+  // Clearing "New" and "Covered" sections
+  statusSheet.getRange("A3:A").clearContent();
+  statusSheet.getRange("C3:C").clearContent();
 
   // Updating properties
   let newClassesValueString = statusProperties.getProperty('newClassesKey'); // Gets string of newClassesValue
@@ -62,4 +67,76 @@ function notifyOpsStatus(){
 
   let msgPlain = msgHtml.replace(/(<([^>]+)>)/ig, ""); // replaces special characters in HTML with "" (nothing) in the body of the text
   MailApp.sendEmail(address, subject, msgPlain, {htmlBody: msgHtml}); // htmlBody formats body as an html text 
+}
+
+function resetDailyStatusTimeBased() {
+  // Function resets the cache to the tabs periodically
+
+  // Getting Daily Status sheet
+  const ssFormResponses = SpreadsheetApp.openById(formResponsesSheetId); // Class covers spreadsheet
+  let statusSheet = ssFormResponses.getSheetByName("Daily Status");
+
+  // Getting list of all class tabs
+  let allTabs = ssFormResponses.getSheets(); // Returns an array of all sheets (i.e. tabs) including hidden tabs and Daily Status
+  let allTabsNames = allTabs.map((tab) => tab.getSheetName());
+    
+  classesTabsNamesColours = allTabs.map((tab) => [tab.getSheetName(), tab.getTabColor()]); // Array of [tab_name, tab_colour] with the Daily Status tab removed
+  
+  // Initialising reset arrays to update based on classesTabs
+  resetNewClassesArray = [];
+  resetOngoingClassesArray = [];
+  resetCoveredClassesArray = [];
+
+  // Getting the colours of all class tabs
+  for (let tab of classesTabsNamesColours){
+
+    let colour = tab[1];
+    // Determining which array to add to
+    if (colour === "#ffff00") {
+      resetNewClassesArray.push([tab[0]]); 
+    }
+    else if (colour === "#ffa500") {
+     resetOngoingClassesArray.push([tab[0]]);
+    }
+    else if (colour === "#00ff00") {
+      resetCoveredClassesArray.push([tab[0]]);
+    }
+  }
+    
+  console.log("BEFORE UPDATE");
+  console.log("---------------------------------------------------------------------------");
+  console.log("resetNewClassesArray: ", resetNewClassesArray);
+  console.log("resetOngoingClassesArray: ", resetOngoingClassesArray);
+  console.log("resetCoveredClassesArray: ", resetCoveredClassesArray);
+  console.log("---------------------------------------------------------------------------");
+
+  // Updating Cache to reflect reset
+
+  let  statusProperties = initializeStatusProperty(); // Getting properties
+
+  statusProperties.setProperty('newClassesKey', JSON.stringify(resetNewClassesArray)); // Updating key-value pair. Both key and value must be strings
+  statusProperties.setProperty('ongoingClassesKey', JSON.stringify(resetOngoingClassesArray)); // Updating key-value pair. Both key and value must be strings
+  statusProperties.setProperty('coveredClassesKey', JSON.stringify(resetCoveredClassesArray)); // Updating key-value pair. Both key and value must be strings
+
+  console.log("AFTER UPDATE");
+  console.log("---------------------------------------------------------------------------");
+  console.log("resetNewClassesArray: ", resetNewClassesArray);
+  console.log("resetOngoingClassesArray: ", resetOngoingClassesArray);
+  console.log("resetCoveredClassesArray: ", resetCoveredClassesArray);
+  console.log("---------------------------------------------------------------------------");
+
+  console.log("Cache updated to match tabs");
+
+  // Making updates to Daily Status sheet to reflect the reset
+  statusSheet.getRange("A3:C").clearContent();
+
+  if (resetNewClassesArray.length > 0){ // If == 0, just need to leave it as cleared as above
+    statusSheet.getRange("A3:A" + (3 + resetNewClassesArray.length - 1)).setValues(resetNewClassesArray); // 3 + length is to match the number of elements of the array to the range, -1 is to match row to array index (i.e. two classes needs range A3:A4)
+  }
+  if (resetOngoingClassesArray.length > 0){
+    statusSheet.getRange("B3:B" + (3 + resetOngoingClassesArray.length - 1)).setValues(resetOngoingClassesArray);
+  }
+  if (resetCoveredClassesArray.length > 0){
+    statusSheet.getRange("C3:C" + (3 + resetCoveredClassesArray.length - 1)).setValues(resetCoveredClassesArray); 
+  }
 }

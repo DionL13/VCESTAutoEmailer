@@ -22,11 +22,7 @@ function onOpenMenu(){
   menu.addToUi();
 }
 
-
-
-// BELOW CURRENTLY NOT WORKING: NOT REMOVING (OR FINDING?) ALL TRIGGERS EXCEPT onOpen()
-
-function killSwitch() {
+function killSwitch(){
   // Function disbales all automated system components, only leaving the onOpen() trigger which produces a custom menu to enable/disbale the code. The kill switch submits a form into the Tutor Absences form with only the text "CODE DISABLED" in the first column, causing the row to go red with conditional formatting. Another sheet has a range imported starting from the next row after the CODE DISABLED row, using =MATCH("CODE DISABLED") which finds the largest index where a match occurs within the first column. The largest index is important since if the code is enabled then disabled again, the range that is imported is only to be from the most recent instance of disabling.
   
 
@@ -142,10 +138,7 @@ function killSwitch() {
       }
     }
   } 
-
 }
-
-// BELOW NOT YET TESTED
 
 function reviveSwitch(){
   
@@ -197,6 +190,14 @@ function reviveSwitch(){
         // Creating formSubmissionUpdates() trigger
         createFormSubmissionUpdatesTrigger();
         console.log("formSubmissionUpdates revived");
+
+        // Creating dailyStatusMenuOnOpen() trigger
+        createDailyStatusMenuOnOpenTrigger();
+        console.log("dailyStatusMenuOnOpen revived");
+
+        // Creating resetDailyStatusTimeBased() trigger
+        createResetDailyStatusTimeBasedTrigger();
+        console.log("createResetDailyStatusTimeBased revived");
 
         // Confirming for the user that the system has been enabled
         ui.alert('Automated Emails Enabled');

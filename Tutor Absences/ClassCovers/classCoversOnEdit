@@ -134,7 +134,7 @@ function contactUrgentCovers(sheet, sheetName, noTutorsClasses) {
 
     for (let i = 0; i < daysCols.length; i++){
 
-      let availableUrgentCoversEmailsCodes = urgentCoversRowsClassMatchArray.filter(row => row[daysCols[i]].includes(noTutorsClasses[i].slice(0,7))).map(row => [row[0], row[tutorCodeColUrgentCovers]]);// Array which stor es all tutors to BCC which can cover *at least* one of the classes needing a cover. Note that daysCol is always ordered earliest to latest day, as is noTutorsClasses since appends from A-F in order. Thus these days and classes will always match. slice(0,7) gets "Block 5" from "Block 5B" in noTutorsClasses, as only the block is listed in the cell for the day
+      let availableUrgentCoversEmailsCodes = urgentCoversRowsClassMatchArray.filter(row => row[daysCols[i]].includes(noTutorsClasses[i].slice(0,7))).map(row => [row[0], row[tutorCodeColUrgentCovers]]);// Array which stores all tutors to BCC which can cover *at least* one of the classes needing a cover. Note that daysCol is always ordered earliest to latest day, as is noTutorsClasses since appends from A-F in order. Thus these days and classes will always match. slice(0,7) gets "Block 5" from "Block 5B" in noTutorsClasses, as only the block is listed in the cell for the day
       
       // Adding to sets if any tutors are found
       if (availableUrgentCoversEmailsCodes.length !== 0){
@@ -245,17 +245,33 @@ function notifyOpsNoAvailableUrgentCoversFound(sheetName){
 }
 
 function manualClassCoversChanges(e){
-  // Function allows for manual adding and deleting from statusProperties via the Daily Status tab
+  // Function allows for manual adding and deleting from statusProperties via the Daily Status tab. Note that the tabs at the bottom for each classes are the true representation of which classes are in play, the Daily Status Sheet is just an alternate visual representation of this.
+
+  /* Requires changes:
+    - Allow for multiple classes to be removed at once (potentially make changes into arrays and iterate across arrays into cache)
+    - Allow for user to reset the cache to what is currently in the sheet (likely need to switch off this trigger for this to occur, remove all      current classes in the cache, then use the above function to add all of them at once).
+    - Allow for editing of multiple classes in quick succession (use a similar system to the manual tutor absences submission, go bold for added classes, strikethrough for removed classes, and have ops manually press a button to update the cache once all the cahnges are confirmed. May have issues with deletions and adding happening at the same time. If this is the case, put in a ui alert to separate them.)
+  */
+
+  /* 
+  Single removals: get A1 notation, bold and strikethrough, confirm manually, then hide the corresponding sheet if it exists in the tabs (try else block).
+
+  Multiple removals: get A1 notation for range, strikethrough all, confirm manually, for loop over each and hide sheet from tabs. If over a range, only needs to check the first item in the range as the range 
+
+  */
 
   let edited = e.range;
+ 
   let sheet = edited.getSheet();
   let column = edited.getColumn();
-  let editedA1Notation = edited.getA1Notation();
+  let editedA1Notation = edited.getA1Notation(); // Gets a range of edited cells as a string, e.g. "B1:B2"
 
   const ssFormResponses = SpreadsheetApp.openById(formResponsesSheetId); // Class covers spreadsheet
 
-  let statusSheet = ssFormResponses.getSheetByName("Daily Status"); 
+  let statusSheet = ssFormResponses.getSheetByName("Daily Status");
   let statusProperties = initializeStatusProperty();
+
+  let ui = SpreadsheetApp.getUi(); // Initialising UI so that alerts can be used when a user attempts to edit/add a class manually into the Daily Status Sheet
 
   if (sheet.getName() !== "Daily Status"){ // Skippping edits to other tabs
     return;
@@ -270,7 +286,10 @@ function manualClassCoversChanges(e){
         newClassesArray.splice(oldIndex,1); // Removing element from array
       }
       else if (statusSheet.getRange(editedA1Notation).getValue() !== ""){ // If not left blank (i.e. deleted in the edit), add it to statusProperties
-        newClassesArray.push(statusSheet.getRange(editedA1Notation).getValue());
+
+        // MESSAGE NEEDS UPDATING
+        ui.alert('You cannot edit/add classes directly to the Daily Status Sheet. Please use the tutor sign in sheet for an existing class in a block or the sidebar otherwise to add a class')
+        statusSheet.getRange(editedA1Notation).clearContent(); // Removing added class
       }
 
       statusProperties.setProperty("newClassesKey", JSON.stringify(newClassesArray)); // Updating statusProperties
@@ -284,7 +303,10 @@ function manualClassCoversChanges(e){
         ongoingClassesArray.splice(oldIndex,1); 
       }
       else if (statusSheet.getRange(editedA1Notation).getValue() !== ""){ 
-        ongoingClassesArray.push(statusSheet.getRange(editedA1Notation).getValue());
+
+        // MESSAGE NEEDS UPDATING
+        ui.alert('You cannot edit/add classes directly to the Daily Status Sheet. Please use the tutor sign in sheet for an existing class in a block or the sidebar otherwise to add a class')
+        statusSheet.getRange(editedA1Notation).clearContent();
       }
 
       statusProperties.setProperty("ongoingClassesKey", JSON.stringify(ongoingClassesArray));
@@ -298,7 +320,10 @@ function manualClassCoversChanges(e){
         coveredClassesArray.splice(oldIndex,1);
       }
       else if (statusSheet.getRange(editedA1Notation).getValue() !== ""){ 
-        coveredClassesArray.push(statusSheet.getRange(editedA1Notation).getValue());
+        
+        // MESSAGE NEEDS UPDATING
+        ui.alert('You cannot edit/add classes directly to the Daily Status Sheet. Please use the tutor sign in sheet for an existing class in a block or the sidebar otherwise to add a class')
+        statusSheet.getRange(editedA1Notation).clearContent();
       }
 
       statusProperties.setProperty("coveredClassesKey", JSON.stringify(coveredClassesArray));
